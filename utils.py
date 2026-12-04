@@ -112,6 +112,60 @@ fileIterator = """
         });
     """
 
+colorCorrectIterator = """
+        let ccImageFiles = [];
+
+        async function selectCCDirectory() {
+            try {
+                const dirHandle = await window.showDirectoryPicker();
+                const files = [];
+                for await (const entry of dirHandle.values()) {
+                    if (entry.kind === 'file') {
+                        const name = entry.name.toLowerCase();
+                        if (name.endsWith('.jpg') || name.endsWith('.jpeg') ||
+                            name.endsWith('.png') || name.endsWith('.bmp')) {
+                            files.push(entry);
+                        }
+                    }
+                }
+                files.sort((a, b) => {
+                    return a.name.localeCompare(b.name, undefined, {
+                        numeric: true,
+                        sensitivity: 'base'
+                    });
+                });
+                ccImageFiles = files;
+                if (files.length > 0) {
+                    // Server resets its results and asks for the first image
+                    Shiny.setInputValue('cc_start', files.length, {priority: 'event'});
+                }
+            } catch (err) {
+                console.error('Error selecting directory:', err);
+            }
+        }
+
+        async function sendCCImage(index) {
+            const file = await ccImageFiles[index].getFile();
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const base64 = e.target.result.split(',')[1];
+                Shiny.setInputValue('cc_image', {
+                    index: index,
+                    name: file.name,
+                    data: base64
+                }, {priority: 'event'});
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Register the handler once Shiny is connected
+        document.addEventListener('shiny:connected', function() {
+            Shiny.addCustomMessageHandler('cc_next', function(msg) {
+                sendCCImage(msg.index);
+            });
+        });
+    """
+
 def rotate_to_landscape(img):
     height, width = img.shape[:2]
     if height > width:
